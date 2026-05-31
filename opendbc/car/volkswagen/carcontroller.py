@@ -9,7 +9,12 @@ from opendbc.car.volkswagen import mebcan, mlbcan, mqbcan, pqcan
 from opendbc.car.volkswagen.values import CanBus, CarControllerParams, VolkswagenFlags
 
 VisualAlert = structs.CarControl.HUDControl.VisualAlert
+AudibleAlert = structs.CarControl.HUDControl.AudibleAlert
 LongCtrlState = structs.CarControl.Actuators.LongControlState
+
+# When OP raises one of these audible alerts, KLR_01 spoof drops to passthrough so the cam ECU
+# sees real "hands off" and runs its native escalation (yellow nag → red → brake-jerk → SOS).
+DM_ESCALATION_AUDIBLE = (AudibleAlert.promptDistracted, AudibleAlert.warningImmediate)
 
 
 class HCAMitigation:
@@ -140,10 +145,15 @@ class CarController(CarControllerBase):
       # send capacitive steering wheel touched
       # probably EA is stock activated only for cars equipped with capacitive steering wheel
       # (also stock long does resume from stop as long as hands on is detected additionally to OP resume spam)
+      # spoof_enabled flips to False on OP DM yellow/red so the cam ECU sees real "hands off"
+      # via passthrough stock values and runs its native escalation cascade
+      spoof_enabled = hud_control.audibleAlert not in DM_ESCALATION_AUDIBLE
       klr_send_ready = CS.klr_stock_values["COUNTER"] != self.klr_counter_last
       if klr_send_ready:
-        can_sends.append(mebcan.create_capacitive_wheel_touch(self.packer_pt, self.CAN.cam, CC.latActive, CS.klr_stock_values))
-        can_sends.append(mebcan.create_capacitive_wheel_touch(self.packer_pt, self.CAN.pt, CC.latActive, CS.klr_stock_values))
+        can_sends.append(mebcan.create_capacitive_wheel_touch(self.packer_pt, self.CAN.cam, CC.latActive,
+                                                              CS.klr_stock_values, spoof_enabled=spoof_enabled))
+        can_sends.append(mebcan.create_capacitive_wheel_touch(self.packer_pt, self.CAN.pt, CC.latActive,
+                                                              CS.klr_stock_values, spoof_enabled=spoof_enabled))
       self.klr_counter_last = CS.klr_stock_values["COUNTER"]
 
     # **** Acceleration Controls ******************************************** #

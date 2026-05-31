@@ -259,7 +259,7 @@ def create_acc_hud_control(packer, bus, acc_control, set_speed, lead_visible, di
   return packer.make_can_msg("MEB_ACC_01", bus, values)
 
 
-def create_capacitive_wheel_touch(packer, bus, lat_active, klr_stock_values):
+def create_capacitive_wheel_touch(packer, bus, lat_active, klr_stock_values, spoof_enabled=True):
   values = {s: klr_stock_values[s] for s in [
     "COUNTER",
     "KLR_Touchintensitaet_1",
@@ -268,7 +268,7 @@ def create_capacitive_wheel_touch(packer, bus, lat_active, klr_stock_values):
     "KLR_Touchauswertung",
   ]}
 
-  if lat_active:
+  if lat_active and spoof_enabled:
     values.update({
       "COUNTER": (klr_stock_values["COUNTER"] + 1) % 16,
       "KLR_Touchintensitaet_1": 80,
